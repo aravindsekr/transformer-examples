@@ -79,6 +79,22 @@ mx.synchronize()
 after_embed = mx.get_active_memory()
 print(f"h.nbytes: {h.nbytes} | active memory delta: {after_embed - before_embed} bytes")
 
+def count(module):
+    return sum(v.size for _, v in tree_flatten(module.parameters()))
+
+parts = {"attention": 0, "dense FFN": 0, "MoE experts": 0, "router": 0}
+for layer in model.layers:
+    parts["attention"] += count(layer.self_attn)
+    parts["dense FFN"] += count(layer.mlp)
+    parts["MoE experts"] += count(layer.experts)
+    parts["router"] += count(layer.router)
+parts["embedding"] = count(model.model.embed_tokens)
+
+total = count(model)
+for name, n in parts.items():
+    print(f"{name:<12} {n:>9,}  {n / total:6.1%}")
+print(f"{'total':<12} {total:>9,}")
+
 from mlx_lm.models.base import create_attention_mask
 
 # Allocates 6 caches: RotatingKVCache for sliding layers, KVCache for full layers
